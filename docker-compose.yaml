@@ -4,17 +4,20 @@ services:
     container_name: clonis
     restart: unless-stopped
     ports:
+      # Tip: for production behind a reverse proxy (Caddy/Nginx/Traefik), use "127.0.0.1:8080:8080"
       - "8080:8080"
     volumes:
-      # Persist app data (DB, logs, tokens)
+      # Persist SQLite database, settings, backup logs, and OAuth tokens
       - ./clonis_data:/config
-      # MOUNT HOST FILESYSTEM (Read-Only)
+      # Mount host filesystem read-only for browsing and backups
       - /:/hostfs:ro
     environment:
-      - APP_ENV=production
       - PORT=8080
-      - GOOGLE_CLIENT_ID=YOUR_CLIENT_ID
-      - GOOGLE_CLIENT_SECRET=YOUR_CLIENT_SECRET
+      - DATA_DIR=/config
+      - ROOT_FOLDER=/hostfs
+      - TZ=UTC
       - APP_URL=http://localhost:8080
-      - SERVER_NAME=YOUR_SERVER_NAME
-      - CLONIS_PASSWORD=YOUR_PASSWORD
+      - SERVER_NAME=my-vps-01
+      - CLONIS_PASSWORD=change-this-strong-password
+      - GOOGLE_CLIENT_ID=your-google-client-id
+      - GOOGLE_CLIENT_SECRET=your-google-client-secret

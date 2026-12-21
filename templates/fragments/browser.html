@@ -1,28 +1,39 @@
-<div class="p-2 bg-zinc-900 border-b border-zinc-700 flex justify-between items-center text-sm font-mono text-zinc-400">
-    <span>Current: {{.Current}}</span>
-</div>
-<ul class="max-h-64 overflow-y-auto">
+<div class="browser-current" title="{{.Current}}">Current: {{.Current}}</div>
+<ul class="browser-list" role="list">
     {{range .Items}}
-    <li class="flex justify-between items-center p-2 hover:bg-zinc-800 cursor-pointer group border-b border-zinc-800/50"
+    <li class="browser-item {{if eq .Type.String "folder"}}browser-item-dir{{end}}"
         {{if eq .Type.String "folder"}}
-            hx-get="/browse?path={{.Path}}" 
+            hx-get="/browse?path={{.Path | urlquery}}"
             hx-target="#file-browser"
         {{end}}>
-        
-        <div class="flex items-center gap-2 overflow-hidden">
-            <span class="text-lg">{{if eq .Type.String "folder"}}📂{{else}}📄{{end}}</span>
-            <span class="{{if eq .Name ".."}}text-indigo-400 font-bold{{else}}text-zinc-300{{end}} truncate">
-                {{.Name}}
-            </span>
+        <div class="browser-item-main">
+            {{if eq .Type.String "folder"}}
+            <svg class="item-icon item-icon-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            {{else}}
+            <svg class="item-icon item-icon-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+            </svg>
+            {{end}}
+            <span class="browser-item-name {{if eq .Name ".."}}browser-item-parent{{end}}">{{.Name}}</span>
         </div>
 
-        <!-- Action Button -->
-        <button 
-            onclick="selectPath('{{.Path}}', '{{.Type}}')"
+        {{if ne .Name ".."}}
+        <button
             type="button"
-            class="text-xs bg-zinc-800 hover:bg-indigo-600 text-zinc-400 hover:text-white px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition">
+            class="browser-select"
+            data-path="{{.Path}}"
+            data-type="{{.Type}}"
+            onclick="selectPath(this.dataset.path, this.dataset.type, event)"
+            aria-label="Select {{.Name}}"
+        >
             Select
         </button>
+        {{end}}
     </li>
+    {{else}}
+    <li class="browser-empty">This folder is empty.</li>
     {{end}}
 </ul>

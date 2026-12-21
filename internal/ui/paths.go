@@ -1,12 +1,13 @@
 package ui
 
 import (
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/d4ve-p/clonis/internal/database"
 )
@@ -17,26 +18,37 @@ func (h *Handler) AddPathHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pathStr := r.FormValue("path")
-	pathType := r.FormValue("type")
-
-	// Basic Validation
-	if pathStr == "" {
-		h.RenderError(w, "Path is required", nil)
-		return
-	}
-	
-	if _, err := os.ReadDir(pathStr); err != nil {
-		h.RenderError(w, "Path does not exist or permisison denied", err)
-		log.Printf("Error adding path: %v", err)
+	rawPath := strings.TrimSpace(r.FormValue("path"))
+	if rawPath == "" {
+		h.RenderError(w, "Path is required.", nil)
 		return
 	}
 
-	// Add to Database
-	err := h.Store.AddPath(pathStr, pathType)
+	pathStr := filepath.Clean(rawPath)
+	root := getRootFolder()
+	if !isWithinRoot(pathStr, root) {
+		h.RenderError(w, "Path must be inside the allowed backup root.", nil)
+		return
+	}
+
+	info, err := os.Stat(pathStr)
 	if err != nil {
-		// check error, eg. unique path constraint
-		h.RenderError(w, fmt.Sprintf("Error adding path: %v", err), err)
+		h.RenderError(w, "Path does not exist or permission denied.", err)
+		return
+	}
+
+	pathType := "file"
+	if info.IsDir() {
+		pathType = "folder"
+	}
+
+	if err := h.Store.AddPath(pathStr, pathType); err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			h.RenderError(w, "That path is already in your backup manifest.", err)
+			return
+		}
+		h.RenderError(w, "Failed to add path to backup manifest.", err)
+		return
 	}
 
 	h.renderPathsList(w)
@@ -48,17 +60,16 @@ func (h *Handler) DeletePathHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get ID from Query String (?id=1)
 	idStr := r.URL.Query().Get("id")
 	id, err := strconv.Atoi(idStr)
-	if err != nil {
-		http.Error(w, "Invalid ID", http.StatusBadRequest)
+	if err != nil || id < 1 {
+		h.RenderError(w, "Invalid path ID.", err)
 		return
 	}
 
-	// Delete from DB
 	if err := h.Store.DeletePath(id); err != nil {
-		log.Printf("Error deleting path: %v", err)
+		h.RenderError(w, "Failed to remove path from manifest.", err)
+		return
 	}
 
 	h.renderPathsList(w)
@@ -67,13 +78,20 @@ func (h *Handler) DeletePathHandler(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) renderPathsList(w http.ResponseWriter) {
 	paths, err := h.Store.GetPaths()
 	if err != nil {
-		h.RenderError(w, "Failed to fetch paths", err)
+		h.RenderError(w, "Failed to fetch backup paths.", err)
 		return
 	}
 
 	data := struct{ Paths []database.Path }{Paths: paths}
 
-	tmpl := template.Must(template.ParseFiles("templates/fragments/path_list.html"))
+	tmpl, err := template.ParseFiles("templates/fragments/path_list.html")
+	if err != nil {
+		log.Printf("Path list template parse error: %v", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.Execute(w, data); err != nil {
 		log.Printf("Render error: %v", err)
 	}

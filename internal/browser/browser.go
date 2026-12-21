@@ -4,37 +4,45 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 func GetPath(path string) ([]FileItem, error) {
-	__DEFAULT_ROOT_PATH := os.Getenv("ROOT_FOLDER")
-	if __DEFAULT_ROOT_PATH == "" {
-		__DEFAULT_ROOT_PATH = "/hostfs"
+	defaultRoot := os.Getenv("ROOT_FOLDER")
+	if defaultRoot == "" {
+		defaultRoot = "/hostfs"
 	}
-	
+	defaultRoot = filepath.Clean(defaultRoot)
+
+	if path == "" {
+		path = defaultRoot
+	}
+	path = filepath.Clean(path)
+
+	rel, err := filepath.Rel(defaultRoot, path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil, os.ErrPermission
+	}
+
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	var items []FileItem
-	
-	if path == "" {
-		path = __DEFAULT_ROOT_PATH
-	}
-	
-	if path != __DEFAULT_ROOT_PATH {
+
+	if path != defaultRoot {
 		items = append(items, FileItem{
-			Name: "..",
-			Path: filepath.Dir(path),
-			Type: Folder,
+			Name:      "..",
+			Path:      filepath.Dir(path),
+			Type:      Folder,
 			ParentDir: "",
 		})
 	}
-	
+
 	for _, e := range entries {
 		fullPath := filepath.Join(path, e.Name())
-		
+
 		itemType := File
 		if e.IsDir() {
 			itemType = Folder
@@ -43,22 +51,22 @@ func GetPath(path string) ([]FileItem, error) {
 				itemType = Folder
 			}
 		}
-		
+
 		items = append(items, FileItem{
-			Name: e.Name(),
-			Path: fullPath,
-			Type: itemType,
+			Name:      e.Name(),
+			Path:      fullPath,
+			Type:      itemType,
 			ParentDir: path,
 		})
 	}
-	
+
 	sort.Slice(items, func(i, j int) bool {
 		if items[i].Type != items[j].Type {
 			return items[i].Type == Folder
 		}
-		
+
 		return items[i].Name < items[j].Name
 	})
-	
+
 	return items, nil
 }

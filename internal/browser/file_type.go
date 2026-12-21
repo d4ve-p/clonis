@@ -14,25 +14,25 @@ var fileTypeNames = map[FileType]string {
 	File: "file",
 }
 
-var fileTypeValeus = map[string]FileType {
+var fileTypeValues = map[string]FileType{
 	"folder": Folder,
-	"file": File,
+	"file":   File,
 }
 
 func (f FileType) String() string {
 	if name, ok := fileTypeNames[f]; ok {
 		return name
 	}
-	
+
 	return "unknown"
 }
 
 func ParseFileType(s string) FileType {
 	normalized := strings.ToLower(strings.TrimSpace(s))
-	
-	if val, ok := fileTypeValeus[normalized]; ok {
+
+	if val, ok := fileTypeValues[normalized]; ok {
 		return val
 	}
-	
+
 	return File
 }

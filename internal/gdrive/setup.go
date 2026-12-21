@@ -15,33 +15,34 @@ func (s *Service) SetupBackupFolder(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	
-	clonisID, err := s.getOrCreateFolder(client, "Clonis", "")
+
+	clonisID, err := s.getOrCreateFolder(ctx, client, "Clonis", "")
 	if err != nil {
 		return "", fmt.Errorf("Failed to setup root Clonis folder: %w", err)
 	}
-	
+
 	serverID := os.Getenv("SERVER_NAME")
 	if serverID == "" {
 		return "", errors.New("SERVER_NAME env should be defined")
 	}
-	
-	serverFolderID, err := s.getOrCreateFolder(client, serverID, clonisID)
+
+	serverFolderID, err := s.getOrCreateFolder(ctx, client, serverID, clonisID)
 	if err != nil {
 		return "", fmt.Errorf("Failed to setup server folder: %w", err)
 	}
-	
+
 	return serverFolderID, nil
 }
 
-func (s *Service) getOrCreateFolder(srv *drive.Service, name string, parentID string) (string, error) {
-	escapedName := strings.ReplaceAll(name, "'", "\\'")
+func (s *Service) getOrCreateFolder(ctx context.Context, srv *drive.Service, name string, parentID string) (string, error) {
+	escapedName := strings.ReplaceAll(name, `\`, `\\`)
+	escapedName = strings.ReplaceAll(escapedName, `'`, `\'`)
 	query := fmt.Sprintf("mimeType = 'application/vnd.google-apps.folder' and name = '%s' and trashed = false", escapedName)
 	if parentID != "" {
 		query += fmt.Sprintf(" and '%s' in parents", parentID)
 	}
 
-	list, err := srv.Files.List().Q(query).Fields("files(id)").Do()
+	list, err := srv.Files.List().Context(ctx).Q(query).Fields("files(id)").Do()
 	if err != nil {
 		return "", err
 	}
@@ -54,12 +55,12 @@ func (s *Service) getOrCreateFolder(srv *drive.Service, name string, parentID st
 		Name:     name,
 		MimeType: "application/vnd.google-apps.folder",
 	}
-	
+
 	if parentID != "" {
 		folderMetadata.Parents = []string{parentID}
 	}
 
-	folder, err := srv.Files.Create(folderMetadata).Fields("id").Do()
+	folder, err := srv.Files.Create(folderMetadata).Context(ctx).Fields("id").Do()
 	if err != nil {
 		return "", err
 	}

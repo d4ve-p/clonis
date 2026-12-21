@@ -15,6 +15,9 @@ func (s* Store) GetSettings() (map[string]string, error) {
 		}
 		settings[k] = v
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return settings, nil
 }
 

@@ -2,8 +2,11 @@ package backup
 
 import (
 	"archive/zip"
+	"context"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,80 +15,122 @@ import (
 )
 
 func CreateArchive(destPath string, targets []database.Path) error {
+	return CreateArchiveWithContext(context.Background(), destPath, targets)
+}
+
+func CreateArchiveWithContext(ctx context.Context, destPath string, targets []database.Path) (retErr error) {
 	outFile, err := os.Create(destPath)
 	if err != nil {
 		return err
 	}
-	defer outFile.Close()
+	defer func() {
+		if closeErr := outFile.Close(); closeErr != nil && retErr == nil {
+			retErr = closeErr
+		}
+	}()
 
 	w := zip.NewWriter(outFile)
-	defer w.Close()
-	
-	root_folder := os.Getenv("ROOT_FOLDER")
+	defer func() {
+		if closeErr := w.Close(); closeErr != nil && retErr == nil {
+			retErr = closeErr
+		}
+	}()
+
+	rootFolder := os.Getenv("ROOT_FOLDER")
+	if rootFolder == "" {
+		rootFolder = "/hostfs"
+	}
+	rootFolder = filepath.Clean(rootFolder)
+	if resolvedRoot, err := filepath.EvalSymlinks(rootFolder); err == nil {
+		rootFolder = resolvedRoot
+	}
+
+	addedCount := 0
 
 	for _, target := range targets {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
 		walkRoot, err := filepath.EvalSymlinks(target.Path)
 		if err != nil {
-			fmt.Printf("Warning: could not resolve symblink: %v", err)
+			log.Printf("Warning: could not resolve symlink %q: %v", target.Path, err)
 			continue
 		}
-		
-		err = filepath.Walk(walkRoot, func(path string, info os.FileInfo, err error) error {
-			if err != nil {
-				// Log permission errors but don't abort the backup
-				return nil 
+
+		err = filepath.Walk(walkRoot, func(path string, info os.FileInfo, walkErr error) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if walkErr != nil {
+				// Log permission/missing errors but don't abort the backup
+				log.Printf("Warning: skipping %q: %v", path, walkErr)
+				return nil
 			}
 
-			// Sanitize the Name
-			relPath := strings.TrimPrefix(path, root_folder)
+			entryName, ok := archiveEntryName(path, rootFolder)
+			if !ok {
+				return nil
+			}
 
-			// Create the Header
 			header, err := zip.FileInfoHeader(info)
 			if err != nil {
 				return err
 			}
-			header.Name = relPath
+			header.Name = entryName
 
 			// --- Handle Symlinks ---
 			if info.Mode()&os.ModeSymlink != 0 {
 				linkTarget, err := os.Readlink(path)
 				if err != nil {
-					fmt.Printf("Error reading symlink: %v", err)
+					log.Printf("Warning: error reading symlink %q: %v", path, err)
 					return nil
 				}
-				
+
 				// Symlinks are stored as uncompressed text pointing to the target
 				header.Method = zip.Store
 				writer, err := w.CreateHeader(header)
 				if err != nil {
 					return err
 				}
-				_, err = writer.Write([]byte(linkTarget))
-				return err
+				if _, err := writer.Write([]byte(linkTarget)); err != nil {
+					return err
+				}
+				addedCount++
+				return nil
 			}
-			// -----------------------------
 
 			if info.IsDir() {
 				header.Name += "/"
-				_, err = w.CreateHeader(header)
-				return err
+				if _, err := w.CreateHeader(header); err != nil {
+					return err
+				}
+				addedCount++
+				return nil
 			}
 
 			// Regular Files
+			file, err := os.Open(path)
+			if err != nil {
+				if errors.Is(err, os.ErrPermission) || errors.Is(err, os.ErrNotExist) {
+					log.Printf("Warning: skipping unreadable file %q: %v", path, err)
+					return nil
+				}
+				return err
+			}
+			defer file.Close()
+
 			header.Method = zip.Deflate
 			writer, err := w.CreateHeader(header)
 			if err != nil {
 				return err
 			}
 
-			file, err := os.Open(path)
-			if err != nil {
+			if _, err := io.Copy(writer, file); err != nil {
 				return err
 			}
-			defer file.Close()
-
-			_, err = io.Copy(writer, file)
-			return err
+			addedCount++
+			return nil
 		})
 
 		if err != nil {
@@ -93,5 +138,39 @@ func CreateArchive(destPath string, targets []database.Path) error {
 		}
 	}
 
+	if addedCount == 0 {
+		return fmt.Errorf("no accessible files found to archive")
+	}
+
 	return nil
+}
+
+// archiveEntryName converts a filesystem path into a safe, relative,
+// forward-slash zip entry name (preventing zip-slip and leading slashes).
+func archiveEntryName(path, rootFolder string) (string, bool) {
+	cleanPath := filepath.Clean(path)
+
+	var rel string
+	if rootFolder != "" {
+		if r, err := filepath.Rel(rootFolder, cleanPath); err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+			rel = r
+		}
+	}
+	if rel == "" {
+		rel = strings.TrimPrefix(cleanPath, filepath.VolumeName(cleanPath))
+	}
+
+	rel = filepath.ToSlash(rel)
+	rel = strings.TrimLeft(rel, "/")
+	if rel == "" || rel == "." {
+		return "", false
+	}
+
+	for _, part := range strings.Split(rel, "/") {
+		if part == ".." {
+			return "", false
+		}
+	}
+
+	return rel, true
 }

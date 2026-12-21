@@ -2,8 +2,8 @@ package ui
 
 import (
 	"html/template"
+	"log"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -11,34 +11,45 @@ import (
 )
 
 func (h *Handler) BrowseHandler(w http.ResponseWriter, r *http.Request) {
-	path := r.URL.Query().Get("path")
-	
-	path = filepath.Clean(path)
-	
-	defaultPath := os.Getenv("ROOT_FOLDER")
-	if defaultPath == "" {
-		defaultPath = "/hostfs"
+	root := getRootFolder()
+	rawPath := strings.TrimSpace(r.URL.Query().Get("path"))
+
+	var path string
+	if rawPath == "" {
+		path = root
+	} else {
+		path = filepath.Clean(rawPath)
+		if !isWithinRoot(path, root) {
+			path = root
+		}
 	}
-	
-	if !strings.HasPrefix(path, defaultPath + "/") {
-		path = defaultPath
-	}
-	
+
 	entries, err := browser.GetPath(path)
 	if err != nil {
+		log.Printf("Browser error for %q: %v", path, err)
 		http.Error(w, "Permission denied or invalid path", http.StatusForbidden)
 		return
 	}
-	
-	tmpl := template.Must(template.ParseFiles("templates/fragments/browser.html"))
-	
+
+	tmpl, err := template.ParseFiles("templates/fragments/browser.html")
+	if err != nil {
+		log.Printf("Browser template parse error: %v", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
 	data := struct {
 		Current string
-		Items []browser.FileItem
-	} {
+		Root    string
+		Items   []browser.FileItem
+	}{
 		Current: path,
-		Items: entries,
+		Root:    root,
+		Items:   entries,
 	}
-	
-	tmpl.Execute(w, data)
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := tmpl.Execute(w, data); err != nil {
+		log.Printf("Browser template execute error: %v", err)
+	}
 }
