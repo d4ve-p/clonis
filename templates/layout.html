@@ -4,67 +4,67 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Clonis Backup</title>
-        <!-- Tailwind CSS -->
-        <script src="https://cdn.tailwindcss.com"></script>
-        <!-- HTMX -->
-        <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+        <title>{{if .Meta.Title}}{{.Meta.Title}}{{else}}Clonis — Lightweight Google Drive Backup Manager{{end}}</title>
+        <meta name="description" content="{{if .Meta.Description}}{{.Meta.Description}}{{else}}Lightweight, simple, minimal Google Drive backup manager for Linux and Docker servers.{{end}}" />
+        <meta name="robots" content="{{if .Meta.Robots}}{{.Meta.Robots}}{{else}}noindex, nofollow{{end}}" />
+        <meta name="theme-color" content="#0B0F14" />
+
+        <!-- Open Graph -->
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Clonis Backup Manager" />
+        <meta property="og:title" content="{{if .Meta.Title}}{{.Meta.Title}}{{else}}Clonis — Lightweight Google Drive Backup Manager{{end}}" />
+        <meta property="og:description" content="{{if .Meta.Description}}{{.Meta.Description}}{{else}}Lightweight, simple, minimal Google Drive backup manager for Linux and Docker servers.{{end}}" />
+
+        <!-- Twitter Card -->
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content="{{if .Meta.Title}}{{.Meta.Title}}{{else}}Clonis — Lightweight Google Drive Backup Manager{{end}}" />
+        <meta name="twitter:description" content="{{if .Meta.Description}}{{.Meta.Description}}{{else}}Lightweight, simple, minimal Google Drive backup manager for Linux and Docker servers.{{end}}" />
+
+        <!-- Identity -->
+        <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
         <link rel="stylesheet" href="/static/style.css" />
-        <style>
-            /* Custom scrollbar for that classic dark feel */
-            ::-webkit-scrollbar {
-                width: 8px;
-            }
-            ::-webkit-scrollbar-track {
-                background: #18181b;
-            }
-            ::-webkit-scrollbar-thumb {
-                background: #3f3f46;
-                border-radius: 4px;
-            }
-            ::-webkit-scrollbar-thumb:hover {
-                background: #52525b;
-            }
-        </style>
+
+        <!-- HTMX (lightweight interactivity, zero build step) -->
+        <script src="https://unpkg.com/htmx.org@1.9.10" defer></script>
     </head>
-    <body
-        class="bg-zinc-950 text-zinc-300 font-sans min-h-screen selection:bg-indigo-500/30"
-    >
-        <div class="max-w-5xl mx-auto p-6">
-            <!-- Header -->
-            <header
-                class="flex justify-between items-center mb-10 border-b border-zinc-800 pb-6"
-            >
-                <div class="flex items-center gap-3">
-                    <div
-                        class="w-8 h-8 bg-indigo-600 rounded flex items-center justify-center text-white font-bold text-lg"
-                    >
-                        C
-                    </div>
-                    <h1 class="text-2xl font-bold text-zinc-100 tracking-tight">
-                        Clonis
-                    </h1>
-                </div>
+    <body>
+        <div class="app-shell">
+            <header class="app-header">
+                <a href="/" class="brand" aria-label="Clonis Backup Manager home">
+                    <span class="brand-mark" aria-hidden="true">
+                        <img src="/static/favicon.svg" alt="" width="34" height="34" />
+                    </span>
+                    <span class="brand-text">
+                        <span class="brand-name">Clonis</span>
+                        <span class="brand-sub">Backup Manager</span>
+                    </span>
+                </a>
 
                 {{if .User}}
-                <a
-                    href="/logout"
-                    class="text-xs font-medium text-zinc-500 hover:text-red-400 transition uppercase tracking-wider"
-                >
-                    Log Out
-                </a>
+                <nav class="header-actions" aria-label="Account navigation">
+                    <a href="/logout" class="header-logout">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="14" height="14">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                        <span>Log out</span>
+                    </a>
+                </nav>
                 {{end}}
             </header>
 
-            <!-- Main Content Injection -->
-            {{template "content" .}}
+            <main>
+                {{template "content" .}}
+            </main>
+
+            <footer class="app-footer">
+                <span>Clonis Backup Manager</span>
+                <span>Minimal Google Drive backups for your server</span>
+            </footer>
         </div>
 
-        <!--Global notification container-->
-        <div
-            id="toast"
-            class="fixed bottom-6 right-6 z-50 transition-all duration-300 transform"
-        ></div>
+        <div id="toast" aria-live="polite" aria-atomic="true"></div>
     </body>
 </html>
 {{end}}

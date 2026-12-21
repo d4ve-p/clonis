@@ -116,18 +116,18 @@ func (e *Engine) RunNow(ctx context.Context) error {
 	// Prepare temp directory
 	tmpDir := os.TempDir()
 	fileName := fmt.Sprintf("backup_%s.zip", time.Now().Format("2006-01-02_15-04-05"))
-	localZipPath := fmt.Sprintf("%s/%s", tmpDir, fileName)
+	localZipPath := filepath.Join(tmpDir, fileName)
 
 	// Ensures that Zip is always cleaned up after function exits
-	defer os.Remove(localZipPath); 
-	
+	defer os.Remove(localZipPath)
+
 	// Creating an archive
 	log.Printf("Zipping files to %s...", localZipPath)
-	if err := CreateArchive(localZipPath, paths); err != nil {
-		updateLogHelper("FAILED", "Zipping failed: " + err.Error(), 0)
+	if err := CreateArchiveWithContext(ctx, localZipPath, paths); err != nil {
+		updateLogHelper("FAILED", "Zipping failed: "+err.Error(), 0)
 		return err
 	}
-	
+
 	// Check size
 	fi, err := os.Stat(localZipPath)
 	if err != nil {
@@ -135,27 +135,29 @@ func (e *Engine) RunNow(ctx context.Context) error {
 		return err
 	}
 	size := fi.Size()
-	
+
 	// Upload to drive
 	log.Printf("Uploading %s (%d bytes)...", fileName, size)
 	if _, err := e.Drive.UploadFile(ctx, localZipPath, fileName); err != nil {
-		updateLogHelper("FAILED", "Fail uploading zip to drive: " + err.Error(), size)
+		updateLogHelper("FAILED", "Fail uploading zip to drive: "+err.Error(), size)
 		return err
 	}
-	
-	os.Remove(localZipPath)
-	
+
 	// Retention Policy
-	settings, _ := e.Store.GetSettings()
+	settings, err := e.Store.GetSettings()
+	if err != nil {
+		log.Printf("Warning: Failed to load settings for retention policy: %v", err)
+	} else {
 		retentionStr := settings["retention_count"]
 		retention, _ := strconv.Atoi(retentionStr)
-		
+
 		if retention > 0 {
 			log.Printf("Enforcing retention policy (Keep %d)...", retention)
 			if err := e.Drive.PruneOldBackups(ctx, retention); err != nil {
 				log.Printf("Warning: Failed to prune old backups: %v", err)
 			}
 		}
+	}
 	
 	updateLogHelper("SUCCESS", "Backup uploaded successfully!", size)
 	log.Println("Backup job successfully completed")

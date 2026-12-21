@@ -1,189 +1,284 @@
 {{define "content"}}
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<h1 class="sr-only">Clonis Backup Dashboard</h1>
 
-    <!-- Left Column: Backup Paths -->
-    <div class="lg:col-span-2 space-y-8">
-        
-        <!-- Paths Card -->
-        <div class="bg-zinc-900 border border-zinc-800 rounded-lg shadow-sm">
-            <div class="p-6 border-b border-zinc-800 flex justify-between items-center">
-                <h3 class="font-semibold text-lg text-zinc-100">Backup Manifest</h3>
-                <span class="text-xs font-mono bg-zinc-800 text-zinc-400 px-2 py-1 rounded border border-zinc-700">
-                    MANIFEST
-                </span>
+{{if .FlashMessage}}
+<div class="flash-banner {{if eq .FlashType "error"}}flash-error{{else}}flash-success{{end}}" role="{{if eq .FlashType "error"}}alert{{else}}status{{end}}">
+    <div class="flash-banner-content">
+        {{if eq .FlashType "error"}}
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+        </svg>
+        {{else}}
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+        </svg>
+        {{end}}
+        <span>{{.FlashMessage}}</span>
+    </div>
+    <button type="button" class="flash-dismiss" onclick="this.parentElement.remove()" aria-label="Dismiss notification">&times;</button>
+</div>
+{{end}}
+
+<!-- Summary Strip -->
+<section class="stats-grid" aria-label="Backup status summary">
+    <div class="stat-card">
+        <span class="stat-label">Backup Status</span>
+        <div class="stat-value">
+            <span class="badge {{statusClass .LatestStatus}}">{{statusLabel .LatestStatus}}</span>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-label">Last Run</span>
+        <div class="stat-value stat-value-mono">{{.LastRun}}</div>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-label">Next Schedule</span>
+        <div class="stat-value stat-value-mono {{if .NextRunError}}stat-value-error{{end}}">{{.NextRun}}</div>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-label">Google Drive</span>
+        <div class="stat-value">
+            {{if .DriveLinked}}
+            <span class="status-dot status-dot-success" aria-hidden="true"></span>
+            <span>Connected</span>
+            {{else}}
+            <span class="status-dot status-dot-warning" aria-hidden="true"></span>
+            <a href="/drive/connect">Connect</a>
+            {{end}}
+        </div>
+    </div>
+</section>
+
+<!-- Main Workspace Grid -->
+<div class="dashboard-grid">
+
+    <!-- Left Column: Manifest & Activity -->
+    <div class="dashboard-main">
+
+        <!-- Backup Manifest Card -->
+        <section class="card" aria-labelledby="manifest-heading">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                    </svg>
+                    <h2 id="manifest-heading" class="card-title">Backup Manifest</h2>
+                </div>
+                <span class="count-pill">{{.PathCount}} {{if eq .PathCount 1}}path{{else}}paths{{end}}</span>
             </div>
 
-            <div class="p-6">
-                
-                <!-- The Dynamic List Container -->
+            <div class="card-body">
                 {{template "path_list.html" .}}
 
-                <!-- Add Path Form -->
-                <div class="border-t border-zinc-800 pt-6 mt-6">
-                    <h4 class="text-zinc-400 text-sm font-medium mb-3">Add New Path</h4>
-                    
-                    <!-- HTMX Form -->
-                    <form hx-post="/add-path" 
-                          hx-target="#paths-list" 
-                          hx-swap="outerHTML"
-                          hx-on::after-request="this.reset()"
-                          class="space-y-4">
-                        
-                        <div class="flex gap-2">
-                            <input type="text" id="path-input" name="path" placeholder="/hostfs/..." required
-                                   class="flex-1 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded text-sm text-zinc-300 font-mono focus:border-indigo-500 outline-none">
-                            
-                            <input type="hidden" id="type-input" name="type" value="folder">
+                <div class="section-divider">
+                    <h3 class="card-subtitle">Add Path</h3>
 
-                            <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm hover:bg-indigo-500">
-                                Add
+                    <form hx-post="/add-path"
+                          hx-target="#paths-list"
+                          hx-swap="outerHTML"
+                          hx-on::after-request="if(event.detail.successful && !event.detail.xhr.getResponseHeader('X-Clonis-Toast')) this.reset()">
+                        <div class="input-row">
+                            <label for="path-input" class="sr-only">File or folder path</label>
+                            <input
+                                type="text"
+                                id="path-input"
+                                name="path"
+                                placeholder="/hostfs/..."
+                                required
+                                class="input input-mono"
+                            />
+                            <input type="hidden" id="type-input" name="type" value="folder" />
+                            <button type="submit" class="btn btn-primary">
+                                Add Path
                             </button>
                         </div>
                     </form>
 
-                    <!-- File Browser Component -->
-                    <div class="mt-4 border border-zinc-700 rounded-lg overflow-hidden bg-zinc-950">
-                        <div class="p-2 bg-zinc-900 border-b border-zinc-700 flex justify-between items-center">
-                            <span class="text-xs font-bold text-zinc-500 uppercase">File Browser</span>
-                            <button hx-get="/browse?path=" hx-target="#file-browser" 
-                                    class="text-xs text-indigo-400 hover:text-indigo-300">
+                    <!-- Embedded File Browser -->
+                    <div class="browser" aria-label="Server file browser">
+                        <div class="browser-toolbar">
+                            <span class="browser-title">Browse Filesystem</span>
+                            <button
+                                type="button"
+                                hx-get="/browse?path="
+                                hx-target="#file-browser"
+                                class="btn-link"
+                            >
                                 Reset to Root
                             </button>
                         </div>
-                        
+
                         <div id="file-browser" hx-get="/browse?path=" hx-trigger="load">
-                            <div class="p-4 text-center text-zinc-600 text-sm animate-pulse">
-                                Loading filesystem...
-                            </div>
+                            <div class="browser-loading">Loading filesystem&hellip;</div>
                         </div>
                     </div>
                 </div>
-
             </div>
-        </div>
+        </section>
 
-        <!-- Logs Card -->
-        <div class="bg-zinc-900 border border-zinc-800 rounded-lg shadow-sm">
-            <div class="p-6 border-b border-zinc-800">
-                <h3 class="font-semibold text-lg text-zinc-100">Activity Log</h3>
-                <form action="/backup/run" method="POST">
-                    <button hx-post="/backup/run" 
-                            hx-swap="none"
-                            class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded transition font-bold shadow-lg shadow-indigo-500/20 disabled:opacity-50 disabled:cursor-wait flex items-center gap-2"
-                            hx-on::after-request="if(event.detail.successful) window.location.reload()">
-                        
-                        <span>RUN NOW</span>
-                        
-                        <!-- Loading Spinner -->
-                        <svg class="htmx-indicator h-3 w-3 animate-spin text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                    </button>
-                </form>
+        <!-- Activity Log Card -->
+        <section class="card" aria-labelledby="activity-heading">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                    </svg>
+                    <h2 id="activity-heading" class="card-title">Activity Log</h2>
+                </div>
+
+                <button
+                    type="button"
+                    hx-post="/backup/run"
+                    hx-swap="none"
+                    hx-disabled-elt="this"
+                    class="btn btn-primary btn-sm"
+                >
+                    <svg class="htmx-indicator spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.3" stroke-width="3"></circle>
+                        <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+                    </svg>
+                    <span>Run Backup</span>
+                </button>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-zinc-950/50 text-zinc-500 font-medium border-b border-zinc-800">
+
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
                         <tr>
-                            <th class="px-6 py-3">Status</th>
-                            <th class="px-6 py-3">Time</th>
-                            <th class="px-6 py-3">Size</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Started</th>
+                            <th scope="col">Size</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-zinc-800">
+                    <tbody>
                         {{range .Logs}}
-                        <tr class="hover:bg-zinc-800/50 transition">
-                            <td class="px-6 py-3">
-                                <span class="{{if eq .Status "SUCCESS"}}text-emerald-400 bg-emerald-400/10 border-emerald-400/20{{else if eq .Status "IN_PROGRESS"}}text-blue-400 bg-blue-400/10 border-blue-400/20{{else if eq .Status "SKIPPED"}}text-amber-400 bg-amber-400/10 border-amber-400/20{{else if eq .Status "CANCELED"}}text-zinc-400 bg-zinc-400/10 border-zinc-400/20{{else}}text-rose-400 bg-rose-400/10 border-rose-400/20{{end}} px-2 py-0.5 rounded text-xs border font-medium">
-                                    {{.Status}}
-                                </span>
+                        <tr>
+                            <td>
+                                <span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span>
+                                {{if .Message}}
+                                <span class="log-message">{{.Message}}</span>
+                                {{end}}
                             </td>
-                            <td class="px-6 py-3 text-zinc-400">{{.StartedAt.Format "Jan 02 15:04"}}</td>
-                            <td class="px-6 py-3 font-mono text-zinc-500">{{.TotalSizeBytes}} B</td>
+                            <td class="log-time">{{.StartedAt.Format "Jan 02, 15:04"}}</td>
+                            <td class="log-size">{{formatBytes .TotalSizeBytes}}</td>
                         </tr>
                         {{else}}
                         <tr>
-                            <td colspan="3" class="px-6 py-8 text-center text-zinc-600 italic">No activity recorded yet.</td>
+                            <td colspan="3">
+                                <div class="empty-state">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="9"/>
+                                        <polyline points="12 7 12 12 15 15"/>
+                                    </svg>
+                                    <p class="empty-state-title">No backups recorded yet</p>
+                                    <p class="empty-state-sub">Click &ldquo;Run Backup&rdquo; or wait for the next scheduled run.</p>
+                                </div>
+                            </td>
                         </tr>
                         {{end}}
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     </div>
 
-    <!-- Right Column: Settings -->
-    <div class="space-y-6">
-        <div class="bg-zinc-900 border border-zinc-800 rounded-lg shadow-sm p-6 sticky top-6">
-            <div class="flex items-center gap-2 mb-6 text-indigo-400">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
-                </svg>
-                <h3 class="font-semibold text-lg text-zinc-100">Configuration</h3>
+    <!-- Right Column: Configuration & Drive -->
+    <aside class="dashboard-side" aria-label="Configuration and storage">
+        <section class="card card-sticky" aria-labelledby="config-heading">
+            <div class="card-header">
+                <div class="card-title-group">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                    <h2 id="config-heading" class="card-title">Configuration</h2>
+                </div>
             </div>
-            
-            <div class="space-y-5">
-                <!-- HTMX Form for Settings -->
-                <form hx-post="/settings/update" hx-swap="none">
-                    
-                    <div class="mb-5">
-                        <label class="block text-xs font-bold text-zinc-500 uppercase mb-2">Cron Schedule</label>
-                        <input type="text" name="backup_interval" value='{{index .Settings "backup_interval"}}' 
-                               class="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded text-sm font-mono text-zinc-300 focus:border-indigo-500 focus:outline-none">
-                        <p class="text-xs text-zinc-600 mt-1">Format: 0 3 * * * (Min Hr Day Mon Dow)</p>
+
+            <div class="card-body">
+                <form hx-post="/settings/update" hx-swap="none" hx-disabled-elt="find button[type='submit']">
+                    <div class="field">
+                        <label for="backup_interval" class="field-label">Cron Schedule</label>
+                        <input
+                            id="backup_interval"
+                            type="text"
+                            name="backup_interval"
+                            value="{{index .Settings "backup_interval"}}"
+                            placeholder="0 3 * * *"
+                            required
+                            class="input input-mono"
+                        />
+                        <p class="field-hint">5-field cron: <code>0 3 * * *</code> runs daily at 03:00.</p>
                     </div>
 
-                    <div class="mb-5">
-                        <label class="block text-xs font-bold text-zinc-500 uppercase mb-2">Retention Count</label>
-                        <input type="number" name="retention_count" value='{{index .Settings "retention_count"}}' 
-                               class="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded text-sm font-mono text-zinc-300 focus:border-indigo-500 focus:outline-none">
+                    <div class="field">
+                        <label for="retention_count" class="field-label">Retention Count</label>
+                        <input
+                            id="retention_count"
+                            type="number"
+                            name="retention_count"
+                            min="1"
+                            step="1"
+                            value="{{index .Settings "retention_count"}}"
+                            required
+                            class="input input-mono"
+                        />
+                        <p class="field-hint">Number of recent backups kept on Google Drive.</p>
                     </div>
 
-                    <div class="pt-6 border-t border-zinc-800 space-y-3">
-                        <button type="submit" class="w-full py-2 bg-zinc-100 text-zinc-900 font-medium rounded text-sm hover:bg-white transition flex justify-center items-center gap-2">
-                            <span>Save Changes</span>
-                            <svg class="htmx-indicator h-3 w-3 animate-spin text-zinc-900" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                        </button>
-                    
+                    <button type="submit" class="btn btn-light btn-block">
+                        <svg class="htmx-indicator spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-opacity="0.3" stroke-width="3"></circle>
+                            <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+                        </svg>
+                        <span>Save Changes</span>
+                    </button>
+                </form>
+
+                <div class="drive-box">
+                    <span class="field-label" style="margin-bottom: 0;">Storage Destination</span>
+
                     {{if .DriveLinked}}
-                        <div class="space-y-2 w-full">
-                            <div class="w-full py-2 border border-emerald-500/30 text-emerald-400 rounded text-sm bg-emerald-500/10 flex justify-center items-center gap-2 cursor-default">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                                </svg>
-                                Drive Connected
-                            </div>
-                            <div class="flex gap-2">
-                                <a href="/drive/connect" class="flex-1 text-center py-2 border border-zinc-700 text-zinc-400 rounded text-xs hover:bg-zinc-800 transition">
-                                    Reconnect
-                                </a>
-                                <form action="/drive/disconnect" method="POST" class="flex-1">
-                                    <button type="submit" class="w-full text-center py-2 border border-rose-950 text-rose-400 rounded text-xs hover:bg-rose-950/20 transition">
-                                        Disconnect
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
+                    <div class="drive-status-banner">
+                        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                        </svg>
+                        <span>Google Drive Connected</span>
+                    </div>
+                    <div class="drive-actions">
+                        <a href="/drive/connect" class="btn btn-secondary btn-sm">Reconnect</a>
+                        <form action="/drive/disconnect" method="POST" onsubmit="return confirm('Disconnect Google Drive? Scheduled backups will stop until reconnected.');">
+                            <button type="submit" class="btn btn-danger-ghost btn-sm btn-block">Disconnect</button>
+                        </form>
+                    </div>
                     {{else}}
-                        <a href="/drive/connect" class="block w-full text-center py-2 border border-indigo-500/30 text-indigo-400 rounded text-sm hover:bg-indigo-500/10 hover:border-indigo-500/50 transition">
-                            Connect Google Drive
-                        </a>
+                    <a href="/drive/connect" class="btn btn-outline-accent btn-block">
+                        Connect Google Drive
+                    </a>
                     {{end}}
                 </div>
             </div>
-        </div>
-    </div>
-
-    <!-- JavaScript helper to populate the input form -->
-    <script>
-        function selectPath(path, type) {
-            document.getElementById('path-input').value = path;
-            document.getElementById('type-input').value = type;
-        }
-    </script>
+        </section>
+    </aside>
 </div>
+
+<script>
+    function selectPath(path, type, evt) {
+        if (evt) {
+            evt.stopPropagation();
+        }
+        var pathInput = document.getElementById('path-input');
+        var typeInput = document.getElementById('type-input');
+        if (pathInput) {
+            pathInput.value = path;
+            pathInput.focus();
+        }
+        if (typeInput) {
+            typeInput.value = type || 'folder';
+        }
+    }
+</script>
 {{end}}

@@ -1,25 +1,44 @@
-<div id="paths-list" class="space-y-3 mb-6">
+<div id="paths-list" class="paths-list">
     {{range .Paths}}
-    <div class="flex justify-between items-center p-3 bg-zinc-950/50 border border-zinc-800 rounded group hover:border-zinc-600 transition duration-200">
-        <div class="flex items-center space-x-4">
-            <span class="text-zinc-500 text-lg">
-                {{if eq .Type "folder"}}📂{{else}}📄{{end}}
-            </span>
-            <span class="font-mono text-sm text-zinc-300">{{.Path}}</span>
+    <div class="path-item">
+        <div class="path-meta">
+            {{if eq .Type "folder"}}
+            <svg class="item-icon item-icon-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            {{else}}
+            <svg class="item-icon item-icon-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+            </svg>
+            {{end}}
+            <span class="path-text" title="{{.Path}}">{{.Path}}</span>
+            <span class="path-type-tag">{{.Type}}</span>
         </div>
-        
-        <!-- Delete Button -->
-        <button hx-delete="/delete-path?id={{.ID}}" 
-                hx-target="#paths-list" 
-                hx-swap="outerHTML"
-                class="text-zinc-600 hover:text-red-400 transition px-2 py-1 rounded hover:bg-zinc-900 opacity-0 group-hover:opacity-100">
-            &times;
+
+        <button
+            type="button"
+            hx-delete="/delete-path?id={{.ID}}"
+            hx-target="#paths-list"
+            hx-swap="outerHTML"
+            hx-confirm="Remove {{.Path}} from your backup manifest?"
+            class="path-delete"
+            aria-label="Remove {{.Path}}"
+            title="Remove path"
+        >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
         </button>
     </div>
     {{else}}
-    <div class="text-center py-8 border-2 border-dashed border-zinc-800 rounded">
-        <p class="text-zinc-500 text-sm">No paths configured.</p>
-        <p class="text-zinc-600 text-xs mt-1">Add a file or folder below.</p>
+    <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        <p class="empty-state-title">No backup paths configured</p>
+        <p class="empty-state-sub">Select a file or folder below to start backing it up to Google Drive.</p>
     </div>
     {{end}}
 </div>

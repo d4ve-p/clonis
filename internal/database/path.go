@@ -22,9 +22,12 @@ func (s* Store) GetPaths() ([]Path, error) {
 		if err := rows.Scan(&p.ID, &p.Path, &p.Type, &p.AddedAt); err != nil {
 			return nil, err
 		}
-		paths = append(paths, p);
+		paths = append(paths, p)
 	}
-	
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
 	return paths, nil
 }
 

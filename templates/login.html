@@ -1,21 +1,41 @@
 {{define "content"}}
-<div class="max-w-md mx-auto mt-20">
-    <div class="bg-zinc-900 border border-zinc-800 rounded-lg shadow-xl p-8">
-        <h2 class="text-xl font-semibold mb-6 text-center text-zinc-100">System Locked</h2>
-        
-        <form action="/login" method="POST" class="space-y-5">
-            <div>
-                <label class="block text-xs font-bold text-zinc-500 uppercase mb-2">Password</label>
-                <input type="password" name="password" required autofocus
-                       class="w-full px-4 py-3 bg-zinc-950 border border-zinc-700 rounded text-zinc-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition placeholder-zinc-600">
+<section class="login-wrap" aria-labelledby="login-heading">
+    <div class="login-card">
+        <div class="login-header">
+            <img src="/static/favicon.svg" alt="Clonis logo" class="login-logo" width="44" height="44" />
+            <h1 id="login-heading" class="login-title">Sign in to Clonis</h1>
+            <p class="login-sub">Lightweight Google Drive backup manager for your server.</p>
+        </div>
+
+        {{if .Error}}
+        <div class="login-error" role="alert">
+            <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16" aria-hidden="true">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+            </svg>
+            <span>{{.Error}}</span>
+        </div>
+        {{end}}
+
+        <form action="/login" method="POST">
+            <div class="field">
+                <label for="password" class="field-label">Admin Password</label>
+                <input
+                    id="password"
+                    type="password"
+                    name="password"
+                    required
+                    autofocus
+                    autocomplete="current-password"
+                    placeholder="Enter your password"
+                    class="input"
+                />
             </div>
-            
-            <button type="submit" 
-                    class="w-full bg-indigo-600 text-white font-medium py-3 rounded hover:bg-indigo-500 transition shadow-lg shadow-indigo-900/20">
-                Unlock Interface
+
+            <button type="submit" class="btn btn-primary btn-block">
+                Unlock Dashboard
             </button>
         </form>
     </div>
-    <p class="text-center text-zinc-600 text-xs mt-6">Clonis Backup Manager &copy; 2025</p>
-</div>
+    <p class="login-footer">Self-hosted &middot; Minimal &middot; Fast</p>
+</section>
 {{end}}

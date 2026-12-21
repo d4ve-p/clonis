@@ -1,14 +1,20 @@
-<div class="bg-rose-950 border border-rose-800 text-rose-200 px-4 py-3 rounded shadow-2xl flex items-center gap-3 animate-bounce">
-    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-rose-500" viewBox="0 0 20 20" fill="currentColor">
+<div class="toast-card {{if eq .Kind "success"}}toast-success{{else}}toast-error{{end}}" role="{{if eq .Kind "success"}}status{{else}}alert{{end}}">
+    {{if eq .Kind "success"}}
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+    </svg>
+    {{else}}
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
     </svg>
-    <span class="font-medium text-sm">{{ .Message }}</span>
-    <button onclick="this.parentElement.remove()" class="ml-2 text-rose-500 hover:text-white">&times;</button>
+    {{end}}
+    <span class="toast-message">{{.Message}}</span>
+    <button type="button" class="toast-close" onclick="this.parentElement.remove()" aria-label="Dismiss message">&times;</button>
 </div>
 <script>
-    // Auto-dismiss after 3 seconds
-    setTimeout(function() {
-        const toast = document.getElementById('toast');
-        if(toast) toast.innerHTML = '';
-    }, 3000);
+    if (window.__clonisToastTimer) clearTimeout(window.__clonisToastTimer);
+    window.__clonisToastTimer = setTimeout(function() {
+        var toast = document.getElementById('toast');
+        if (toast) toast.innerHTML = '';
+    }, 4500);
 </script>

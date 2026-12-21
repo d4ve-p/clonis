@@ -32,24 +32,27 @@ func (s *Store) GetRecentLogs(limit int) ([]model.LogEntry, error) {
 		}
 		logs = append(logs, l)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return logs, nil
 }
 
-func (s* Store) CreateLog(log model.LogEntry) (int, error) {
-	res, err := s.Db.Exec(`INSERT INTO Logs (status, message, total_size_bytes, started_at, completed_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?)`, log.Status, log.Message, log.TotalSizeBytes, log.CompletedAt)
+func (s *Store) CreateLog(log model.LogEntry) (int, error) {
+	res, err := s.Db.Exec(`INSERT INTO logs (status, message, total_size_bytes, started_at, completed_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?)`, log.Status, log.Message, log.TotalSizeBytes, log.CompletedAt)
 	if err != nil {
 		return -1, err
 	}
-	
+
 	id, err := res.LastInsertId()
 	if err != nil {
 		return -1, err
 	}
-	
+
 	return int(id), nil
 }
 
-func (s* Store) UpdateLog(log model.LogEntry) error {
-	_, err := s.Db.Exec(`UPDATE Logs SET status=?, message=?, total_size_bytes=?, completed_at=CURRENT_TIMESTAMP WHERE id=?`, log.Status, log.Message, log.TotalSizeBytes, log.ID)
+func (s *Store) UpdateLog(log model.LogEntry) error {
+	_, err := s.Db.Exec(`UPDATE logs SET status=?, message=?, total_size_bytes=?, completed_at=CURRENT_TIMESTAMP WHERE id=?`, log.Status, log.Message, log.TotalSizeBytes, log.ID)
 	return err
 }
